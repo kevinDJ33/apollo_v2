@@ -1,4 +1,5 @@
 import 'package:apollo_v2/models/game_state.dart';
+import 'package:apollo_v2/utils/show_toast.dart';
 import 'package:apollo_v2/widgets/kanji_input_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,11 @@ class GameScreen extends ConsumerWidget {
   const GameScreen({super.key, required this.mode, required this.isDaily});
 
   /// KEYBOARD SELECTOR — Kanji mode OR kana flick keyboard
-  Widget buildKeyboard(GameState gameState, WidgetRef ref) {
+  Widget buildKeyboard(
+    BuildContext context,
+    GameState gameState,
+    WidgetRef ref,
+  ) {
     final notifier = ref.read(gameProvider.notifier);
 
     // -------------------------------
@@ -26,9 +31,13 @@ class GameScreen extends ConsumerWidget {
     if (gameState.mode.isKanjiMode) {
       return KanjiInputField(
         onSubmit: (value) {
-          for (final char in value.characters) {
-            notifier.addKanji(char);
+          for (final c in value.characters) {
+            notifier.addKanji(c);
           }
+          notifier.submitRow();
+        },
+        onInvalid: () {
+          showTopToast(context, "四字熟語は4文字の漢字で入力してください");
         },
       );
     }
@@ -113,7 +122,7 @@ class GameScreen extends ConsumerWidget {
             ),
 
           // ─────────── ACTIVE KEYBOARD ───────────
-          if (!gameState.isFinished) buildKeyboard(gameState, ref),
+          if (!gameState.isFinished) buildKeyboard(context, gameState, ref),
         ],
       ),
     );
