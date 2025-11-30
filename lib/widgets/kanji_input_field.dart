@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 class KanjiInputField extends StatefulWidget {
-  final void Function(String text) onSubmit; // Valid input
-  final VoidCallback onInvalid; // Invalid input callback
+  final void Function(String text) onSubmit; // valid input
+  final VoidCallback onInvalid; // invalid input callback
+  final int requiredLength; // 4 or 5 etc.
+  final bool kanjiOnly; // true only for 四字熟語
 
   const KanjiInputField({
     super.key,
     required this.onSubmit,
     required this.onInvalid,
+    required this.requiredLength,
+    required this.kanjiOnly,
   });
 
   @override
@@ -30,7 +34,7 @@ class _KanjiInputFieldState extends State<KanjiInputField>
   void initState() {
     super.initState();
 
-    // Shake animation
+    // Shake
     shakeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -46,7 +50,7 @@ class _KanjiInputFieldState extends State<KanjiInputField>
           CurvedAnimation(parent: shakeController, curve: Curves.easeInOut),
         );
 
-    // Border Flash animation
+    // Border flash
     flashController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
@@ -66,9 +70,21 @@ class _KanjiInputFieldState extends State<KanjiInputField>
     super.dispose();
   }
 
-  bool _isValidKanji(String text) {
-    final kanjiRegex = RegExp(r'^[\u4E00-\u9FFF]{4}$'); // EXACT 4 kanji
-    return kanjiRegex.hasMatch(text);
+  bool _isValidInput(String text) {
+    if (text.trim().isEmpty) return false;
+
+    final length = text.characters.length;
+    if (length != widget.requiredLength) return false;
+
+    // 四字熟語モード → 漢字4文字
+    if (widget.kanjiOnly) {
+      final kanjiRegex = RegExp(r'^[\u4E00-\u9FFF]+$');
+      return kanjiRegex.hasMatch(text);
+    }
+
+    // 4文字/5文字 → ひらがなのみ
+    final hiraganaRegex = RegExp(r'^[\u3040-\u309F]+$');
+    return hiraganaRegex.hasMatch(text);
   }
 
   void triggerFlash(Color color) {
@@ -83,13 +99,16 @@ class _KanjiInputFieldState extends State<KanjiInputField>
   void submit() {
     final text = controller.text.trim();
 
-    if (!_isValidKanji(text)) {
-      // ❌ invalid — shake + flash red
+    if (!_isValidInput(text)) {
+      // ❌ invalid → shake + flash red
       shakeController.forward(from: 0);
       triggerFlash(Colors.redAccent);
       widget.onInvalid();
       return;
     }
+
+    // ✅ valid → flash green
+    triggerFlash(Colors.green);
 
     widget.onSubmit(text);
     controller.clear();
@@ -111,11 +130,11 @@ class _KanjiInputFieldState extends State<KanjiInputField>
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 0),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: flashColor.value ?? Colors.transparent,
+                  // 通常は紫、フラッシュ中は赤/緑
+                  color: flashColor.value ?? Colors.deepPurple,
                   width: 3,
                 ),
               ),
@@ -126,7 +145,9 @@ class _KanjiInputFieldState extends State<KanjiInputField>
                     child: TextField(
                       controller: controller,
                       decoration: InputDecoration(
-                        hintText: "四字熟語を入力...",
+                        hintText: widget.kanjiOnly
+                            ? "四字熟語を入力..."
+                            : "${widget.requiredLength}文字のことばを入力...",
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 10,
@@ -135,21 +156,21 @@ class _KanjiInputFieldState extends State<KanjiInputField>
                           borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(
                             color: Colors.deepPurple,
-                            width: 2,
+                            width: 0, // 外側の枠を使うので 0 でもOK
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(
                             color: Colors.deepPurple,
-                            width: 2,
+                            width: 0,
                           ),
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(
                             color: Colors.deepPurple,
-                            width: 2,
+                            width: 0,
                           ),
                         ),
                       ),

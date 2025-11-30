@@ -9,51 +9,12 @@ import '../models/game_mode.dart';
 import '../providers/game_provider.dart';
 import '../utils/share_result.dart';
 import '../widgets/game_board.dart';
-import '../widgets/twelve_key_keyboard.dart';
 
 class GameScreen extends ConsumerWidget {
   final GameMode mode;
   final bool isDaily;
 
   const GameScreen({super.key, required this.mode, required this.isDaily});
-
-  /// KEYBOARD SELECTOR — Kanji mode OR kana flick keyboard
-  Widget buildKeyboard(
-    BuildContext context,
-    GameState gameState,
-    WidgetRef ref,
-  ) {
-    final notifier = ref.read(gameProvider.notifier);
-
-    // -------------------------------
-    //  KANJI MODE KEYBOARD
-    // -------------------------------
-    if (gameState.mode.isKanjiMode) {
-      return KanjiInputField(
-        onSubmit: (value) {
-          for (final c in value.characters) {
-            notifier.addKanji(c);
-          }
-          notifier.submitRow();
-        },
-        onInvalid: () {
-          showTopToast(context, "四字熟語は4文字の漢字で入力してください");
-        },
-      );
-    }
-
-    // -------------------------------
-    //  NORMAL 12-KEY KANA KEYBOARD
-    // -------------------------------
-    return TwelveKeyFlickKeyboard(
-      onKey: notifier.addChar,
-      onBackspace: notifier.removeChar,
-      onEnter: notifier.submitRow,
-      onDakuten: notifier.applyDakuten,
-      onHandakuten: notifier.applyHandakuten,
-      onSmall: notifier.applySmall,
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -125,6 +86,38 @@ class GameScreen extends ConsumerWidget {
           if (!gameState.isFinished) buildKeyboard(context, gameState, ref),
         ],
       ),
+    );
+  }
+
+  Widget buildKeyboard(
+    BuildContext context,
+    GameState gameState,
+    WidgetRef ref,
+  ) {
+    final notifier = ref.read(gameProvider.notifier);
+    final mode = gameState.mode;
+    final requiredLength = mode.wordLength;
+    final isKanji = mode.isKanjiMode;
+
+    return KanjiInputField(
+      requiredLength: requiredLength,
+      kanjiOnly: isKanji,
+      onSubmit: (value) {
+        // 入力テキストを 1 文字ずつマスに入れる
+        for (final c in value.characters) {
+          notifier.addChar(c);
+        }
+        // 行を送信（flip アニメーション）
+        notifier.submitRow();
+      },
+      onInvalid: () {
+        showTopToast(
+          context,
+          isKanji
+              ? "四字熟語は漢字${requiredLength}文字で入力してください"
+              : "ひらがな${requiredLength}文字で入力してください",
+        );
+      },
     );
   }
 }
