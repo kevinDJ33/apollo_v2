@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:apollo_v2/services/daily_limit_service.dart';
 import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -118,17 +119,23 @@ class GameNotifier extends StateNotifier<GameState?> {
           isFinished: true,
           isWin: true,
           bounceRow: s.currentRow,
-          flipRow: null, // <-- REQUIRED
+          flipRow: null,
         );
+
+        // ★ デイリーカウント消費（最後までやった時だけ）
+        final daily = DailyLimitService();
+        daily.consumePlayIfAvailable(s.mode);
+
         return;
       }
 
       if (isLast) {
-        state = now.copyWith(
-          isFinished: true,
-          isWin: false,
-          flipRow: null, // <-- REQUIRED
-        );
+        state = now.copyWith(isFinished: true, isWin: false, flipRow: null);
+
+        // ★ デイリーカウント消費（最後までやった時だけ）
+        final daily = DailyLimitService();
+        daily.consumePlayIfAvailable(s.mode);
+
         return;
       }
 

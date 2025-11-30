@@ -1,4 +1,6 @@
 import 'package:apollo_v2/models/game_state.dart';
+import 'package:apollo_v2/providers/ad_counter_provider.dart';
+import 'package:apollo_v2/providers/ads_provider.dart';
 import 'package:apollo_v2/utils/show_toast.dart';
 import 'package:apollo_v2/widgets/kanji_input_field.dart';
 import 'package:flutter/material.dart';
@@ -56,17 +58,12 @@ class GameScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
 
-                  // SHARE BUTTON
                   ElevatedButton.icon(
                     icon: const Icon(Icons.share),
                     label: const Text('結果をシェア'),
                     onPressed: () {
                       final text = generateShareText(gameState);
                       Share.share(text);
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("共有メニューを開きました")),
-                      );
                     },
                   ),
 
@@ -74,6 +71,30 @@ class GameScreen extends ConsumerWidget {
 
                   ElevatedButton(
                     onPressed: () {
+                      // ★ ゲーム回数カウント取得
+                      final counter = ref.read(adCounterProvider.notifier);
+                      final count = ref.read(adCounterProvider);
+
+                      bool shouldShowAd = false;
+
+                      // ① 最初のゲーム終了 → 必ず広告
+                      if (count == 0) {
+                        shouldShowAd = true;
+                      }
+                      // ② その後 4 ゲームごと → 1, 5, 9, 13...
+                      else if ((count + 1) % 4 == 1) {
+                        shouldShowAd = true;
+                      }
+
+                      // 広告を表示
+                      if (shouldShowAd) {
+                        final ad = ref.read(interstitialAdProvider);
+                        ad.show();
+                      }
+
+                      // カウンター増やす
+                      counter.increment();
+
                       notifier.startNewGame(mode, isDaily: isDaily);
                     },
                     child: const Text('もう一度'),

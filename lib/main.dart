@@ -9,10 +9,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Hive
   await Hive.initFlutter();
-
-  // OPEN YOUR GAME BOX BEFORE ANY PROVIDERS
   await Hive.openBox('game');
 
   runApp(const ProviderScope(child: MyApp()));

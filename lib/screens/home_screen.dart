@@ -1,3 +1,5 @@
+import 'package:apollo_v2/providers/ad_counter_provider.dart';
+import 'package:apollo_v2/providers/ads_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/game_mode.dart';
@@ -15,37 +17,36 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _dailyLimitService = DailyLimitService();
 
-  bool _isSubscribed = false; // TODO: connect to real subscription state
-
   Future<int> _remaining(GameMode mode) {
-    return _dailyLimitService.getRemainingPlays(
-      mode,
-      unlimited: _isSubscribed,
-    );
+    // ★ サブスク廃止のため always unlimited = false
+    return _dailyLimitService.getRemainingPlays(mode, unlimited: false);
   }
 
-  void _openGame(GameMode mode, bool isDaily) async {
-    if (isDaily && !_isSubscribed) {
+  Future<void> _openGame(GameMode mode, bool isDaily) async {
+    // ★ デイリー制限チェック（サブスク無し）
+    if (isDaily) {
       final remaining = await _remaining(mode);
       if (remaining <= 0) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('今日はもうプレイ回数がありません。')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('今日はもうプレイ回数がありません。')));
         return;
-      } else {
-        await _dailyLimitService.consumePlayIfAvailable(mode);
       }
+    }
+
+    // ★ 無限モード → ゲーム開始前に広告を1回表示
+    if (!isDaily) {
+      final ad = ref.read(interstitialAdProvider);
+      ad.show();
+      ref.read(adCounterProvider.notifier).reset();
     }
 
     if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => GameScreen(
-          mode: mode,
-          isDaily: isDaily,
-        ),
+        builder: (_) => GameScreen(mode: mode, isDaily: isDaily),
       ),
     );
   }
@@ -55,6 +56,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       future: _remaining(mode),
       builder: (context, snap) {
         final remaining = snap.data;
+
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 8),
           child: Padding(
@@ -63,12 +65,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 Text(mode.label, style: const TextStyle(fontSize: 20)),
                 const SizedBox(height: 8),
-                if (!_isSubscribed)
-                  Text(
-                      '今日の残り: ${remaining ?? '-'} / ${DailyLimitService.maxPlaysPerDay}'),
-                if (_isSubscribed)
-                  const Text('無制限プレイ', style: TextStyle(color: Colors.green)),
+
+                // サブスク無し → デイリー残数の表示のみ
+                Text(
+                  '今日の残り: ${remaining ?? '-'} / ${DailyLimitService.maxPlaysPerDay}',
+                ),
+
                 const SizedBox(height: 12),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -115,7 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           _modeCard(GameMode.yojijukugo),
           const SizedBox(height: 16),
           const Text(
-            'デイリーモードは1日5回まで。∞モードは何回でも遊べます（広告表示、サブスクで解除予定）。',
+            'デイリーモードは1日5回まで。∞モードは何回でも遊べます（広告表示）。',
             style: TextStyle(fontSize: 12),
           ),
         ],
