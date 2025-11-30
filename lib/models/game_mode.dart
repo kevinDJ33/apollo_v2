@@ -1,8 +1,4 @@
-enum GameMode {
-  fiveLetters,
-  fourLetters,
-  yojijukugo,
-}
+enum GameMode { fiveLetters, fourLetters, yojijukugo }
 
 extension GameModeExt on GameMode {
   String get label {
@@ -24,6 +20,23 @@ extension GameModeExt on GameMode {
         return 'four_letters';
       case GameMode.yojijukugo:
         return 'yojijukugo';
+    }
+  }
+
+  /// ★ NEW — tells GameScreen whether to use system Japanese keyboard
+  bool get isKanjiMode {
+    return this == GameMode.yojijukugo;
+  }
+
+  /// ★ NEW — number of characters for the board
+  int get wordLength {
+    switch (this) {
+      case GameMode.fiveLetters:
+        return 5;
+      case GameMode.fourLetters:
+        return 4;
+      case GameMode.yojijukugo:
+        return 4; // 四字熟語 = always 4 characters
     }
   }
 }

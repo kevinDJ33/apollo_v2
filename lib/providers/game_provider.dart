@@ -79,6 +79,18 @@ class GameNotifier extends StateNotifier<GameState?> {
     });
   }
 
+  void addKanji(String kanji) {
+    final s = state;
+    if (s == null || s.isFinished) return;
+    if (kanji.length != 1) return; // only 1 char allowed
+    if (s.currentCol >= s.maxCols) return;
+
+    final board = _cloneLetters(s);
+    board[s.currentRow][s.currentCol] = kanji;
+
+    state = s.copyWith(boardLetters: board, currentCol: s.currentCol + 1);
+  }
+
   // ---------- input -----------
   void addChar(String char) {
     final s = state;

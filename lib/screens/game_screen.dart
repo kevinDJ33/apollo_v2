@@ -1,3 +1,5 @@
+import 'package:apollo_v2/models/game_state.dart';
+import 'package:apollo_v2/widgets/kanji_input_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -14,12 +16,42 @@ class GameScreen extends ConsumerWidget {
 
   const GameScreen({super.key, required this.mode, required this.isDaily});
 
+  /// KEYBOARD SELECTOR — Kanji mode OR kana flick keyboard
+  Widget buildKeyboard(GameState gameState, WidgetRef ref) {
+    final notifier = ref.read(gameProvider.notifier);
+
+    // -------------------------------
+    //  KANJI MODE KEYBOARD
+    // -------------------------------
+    if (gameState.mode.isKanjiMode) {
+      return KanjiInputField(
+        onSubmit: (value) {
+          for (final char in value.characters) {
+            notifier.addKanji(char);
+          }
+        },
+      );
+    }
+
+    // -------------------------------
+    //  NORMAL 12-KEY KANA KEYBOARD
+    // -------------------------------
+    return TwelveKeyFlickKeyboard(
+      onKey: notifier.addChar,
+      onBackspace: notifier.removeChar,
+      onEnter: notifier.submitRow,
+      onDakuten: notifier.applyDakuten,
+      onHandakuten: notifier.applyHandakuten,
+      onSmall: notifier.applySmall,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gameState = ref.watch(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
 
-    // Load the correct save OR start new
+    // Load saved game (or start new)
     if (gameState == null ||
         gameState.mode != mode ||
         gameState.isDaily != isDaily) {
@@ -32,13 +64,17 @@ class GameScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text('${mode.label} ${isDaily ? "デイリー" : "∞"}')),
+
       body: Column(
         children: [
+          // ─────────── GAME BOARD ───────────
           Expanded(
             child: Center(
               child: SizedBox(height: 300, child: GameBoard(state: gameState)),
             ),
           ),
+
+          // ─────────── FINISHED UI ───────────
           if (gameState.isFinished)
             Padding(
               padding: const EdgeInsets.all(8.0),
@@ -58,7 +94,6 @@ class GameScreen extends ConsumerWidget {
                       final text = generateShareText(gameState);
                       Share.share(text);
 
-                      // Optional: toast feedback
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text("共有メニューを開きました")),
                       );
@@ -66,6 +101,7 @@ class GameScreen extends ConsumerWidget {
                   ),
 
                   const SizedBox(height: 8),
+
                   ElevatedButton(
                     onPressed: () {
                       notifier.startNewGame(mode, isDaily: isDaily);
@@ -75,15 +111,9 @@ class GameScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          if (!gameState.isFinished)
-            TwelveKeyFlickKeyboard(
-              onKey: notifier.addChar,
-              onBackspace: notifier.removeChar,
-              onEnter: notifier.submitRow,
-              onDakuten: notifier.applyDakuten,
-              onHandakuten: notifier.applyHandakuten,
-              onSmall: notifier.applySmall,
-            ),
+
+          // ─────────── ACTIVE KEYBOARD ───────────
+          if (!gameState.isFinished) buildKeyboard(gameState, ref),
         ],
       ),
     );
