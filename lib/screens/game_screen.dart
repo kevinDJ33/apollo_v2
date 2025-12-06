@@ -2,6 +2,7 @@ import 'package:apollo_v2/models/game_state.dart';
 import 'package:apollo_v2/providers/ad_counter_provider.dart';
 import 'package:apollo_v2/providers/ads_provider.dart';
 import 'package:apollo_v2/providers/infinite_game_counter_provider.dart';
+import 'package:apollo_v2/providers/theme_provider.dart';
 import 'package:apollo_v2/utils/show_toast.dart';
 import 'package:apollo_v2/widgets/kanji_input_field.dart';
 import 'package:flutter/material.dart';
@@ -23,114 +24,174 @@ class GameScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gameState = ref.watch(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
+    final theme = ref.watch(themeProvider);
+    final accent = theme.accent;
+    final onAccent = theme.onAccent;
+
     final infiniteCount = isDaily
         ? 0
         : ref.watch(
             infiniteGameCounterProvider.select((state) => state[mode] ?? 0),
           );
+    final viewInsets = MediaQuery.of(context).viewInsets;
 
-    // Load saved game (or start new)
     if (gameState == null ||
         gameState.mode != mode ||
         gameState.isDaily != isDaily) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         notifier.loadGameOrStart(mode, isDaily);
       });
-
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text('${mode.label} ${isDaily ? "デイリー" : "∞"}')),
-
+      backgroundColor: const Color(0xFFF6F7FB),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!isDaily)
-            Padding(
-              padding: const EdgeInsets.only(top: 12, left: 16, right: 16),
-              child: Text(
-                '∞モード ${infiniteCount}ゲーム目',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-
-          // ─────────── GAME BOARD ───────────
+          // Combined header + board
           Expanded(
-            child: Center(
-              child: SizedBox(height: 300, child: GameBoard(state: gameState)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: _SimpleCard(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 42,
+                          child: IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            color: accent,
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              isDaily
+                                  ? '${mode.label} デイリー'
+                                  : '∞モード $infiniteCountゲーム目',
+                            textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 42),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: SizedBox(
+                            height: 300,
+                            child: Center(child: GameBoard(state: gameState)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
 
-          // ─────────── FINISHED UI ───────────
+          // Finished UI
           if (gameState.isFinished)
             Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                children: [
-                  Text(
-                    gameState.isWin ? '正解！' : '残念！答え：${gameState.answer}',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: _SimpleCard(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  children: [
+                    Text(
+                      gameState.isWin
+                          ? '正解！'
+                          : '残念！答え：${gameState.answer}',
+                      style: const TextStyle(fontSize: 16, color: Colors.black87),
+                    ),
+                    const SizedBox(height: 8),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.share),
+                      label: const Text('結果をシェア'),
+                      onPressed: () {
+                        final text = generateShareText(gameState);
+                        Share.share(text);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () {
+                        final counter = ref.read(adCounterProvider.notifier);
+                        final count = ref.read(adCounterProvider);
+                        final infiniteCounter =
+                            ref.read(infiniteGameCounterProvider.notifier);
 
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.share),
-                    label: const Text('結果をシェア'),
-                    onPressed: () {
-                      final text = generateShareText(gameState);
-                      Share.share(text);
-                    },
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  ElevatedButton(
-                    onPressed: () {
-                      // ★ ゲーム回数カウント取得
-                      final counter = ref.read(adCounterProvider.notifier);
-                      final count = ref.read(adCounterProvider);
-                      final infiniteCounter =
-                          ref.read(infiniteGameCounterProvider.notifier);
-
-                      bool shouldShowAd = false;
-
-                      // 負けた場合は必ず広告を表示し、∞カウントをリセット
-                      final isLose = gameState.isFinished && !gameState.isWin;
-                      if (isLose && !isDaily) {
-                        shouldShowAd = true;
-                        infiniteCounter.reset(mode);
-                      } else {
-                        // ① 最初のゲーム終了 → 必ず広告
-                        if (count == 0) {
+                        bool shouldShowAd = false;
+                        final isLose =
+                            gameState.isFinished && !gameState.isWin;
+                        if (isLose && !isDaily) {
                           shouldShowAd = true;
+                          infiniteCounter.reset(mode);
+                        } else {
+                          if (count == 0) {
+                            shouldShowAd = true;
+                          } else if ((count + 1) % 4 == 1) {
+                            shouldShowAd = true;
+                          }
                         }
-                        // ② その後 4 ゲームごと → 1, 5, 9, 13...
-                        else if ((count + 1) % 4 == 1) {
-                          shouldShowAd = true;
+
+                        if (shouldShowAd) {
+                          ref.read(interstitialAdProvider).show();
                         }
-                      }
 
-                      // 広告を表示
-                      if (shouldShowAd) {
-                        final ad = ref.read(interstitialAdProvider);
-                        ad.show();
-                      }
-
-                      // カウンター増やす
-                      counter.increment();
-
-                      notifier.startNewGame(mode, isDaily: isDaily);
-                    },
-                    child: const Text('もう一度'),
-                  ),
-                ],
+                        counter.increment();
+                        notifier.startNewGame(mode, isDaily: isDaily);
+                      },
+                      child: const Text('もう一度'),
+                    ),
+                  ],
+                ),
               ),
             ),
 
-          // ─────────── ACTIVE KEYBOARD ───────────
-          if (!gameState.isFinished) buildKeyboard(context, gameState, ref),
+          // Keyboard
+          if (!gameState.isFinished)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                10,
+                4,
+                10,
+                viewInsets.bottom == 0 ? 14 : 4,
+              ),
+              child: _SimpleCard(
+                padding: EdgeInsets.zero,
+                child: buildKeyboard(context, gameState, ref, accent, onAccent),
+              ),
+            ),
         ],
       ),
     );
@@ -140,6 +201,8 @@ class GameScreen extends ConsumerWidget {
     BuildContext context,
     GameState gameState,
     WidgetRef ref,
+    Color accent,
+    Color onAccent,
   ) {
     final notifier = ref.read(gameProvider.notifier);
     final mode = gameState.mode;
@@ -149,22 +212,48 @@ class GameScreen extends ConsumerWidget {
     return KanjiInputField(
       requiredLength: requiredLength,
       kanjiOnly: isKanji,
+      accentColor: accent,
+      onAccentColor: onAccent,
       onSubmit: (value) {
-        // 入力テキストを 1 文字ずつマスに入れる
         for (final c in value.characters) {
           notifier.addChar(c);
         }
-        // 行を送信（flip アニメーション）
         notifier.submitRow();
       },
       onInvalid: () {
         showTopToast(
           context,
           isKanji
-              ? "四字熟語は漢字${requiredLength}文字で入力してください"
-              : "ひらがな${requiredLength}文字で入力してください",
+              ? '四字熟語は漢字$requiredLength文字で入力してください'
+              : 'ひらがな$requiredLength文字で入力してください',
         );
       },
+    );
+  }
+}
+
+class _SimpleCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  const _SimpleCard({required this.child, this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding ?? const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade300),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F000000),
+            blurRadius: 8,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

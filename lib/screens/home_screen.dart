@@ -2,10 +2,13 @@ import 'package:apollo_v2/providers/ad_counter_provider.dart';
 import 'package:apollo_v2/providers/ads_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/game_provider.dart';
+
 import '../models/game_mode.dart';
+import '../providers/game_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/daily_limit_service.dart';
 import 'game_screen.dart';
+import 'settings_screen.dart';
 import 'shop_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -19,24 +22,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _dailyLimitService = DailyLimitService();
 
   Future<int> _remaining(GameMode mode) {
-    // ★ サブスク廃止のため always unlimited = false
     return _dailyLimitService.getRemainingPlays(mode, unlimited: false);
   }
 
   Future<void> _openGame(GameMode mode, bool isDaily) async {
-    // ★ デイリー制限チェック（サブスク無し）
     if (isDaily) {
       final remaining = await _remaining(mode);
       if (remaining <= 0) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('今日はもうプレイ回数がありません。')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('今日はもうプレイ回数がありません。')),
+        );
         return;
       }
     }
 
-    // ★ 無限モード → ゲーム開始前に広告を1回表示
     if (!isDaily) {
       final current = ref.read(gameProvider);
       final isSameOngoing = current != null &&
@@ -45,9 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           !current.isFinished;
 
       if (!isSameOngoing) {
-        final ad = ref.read(interstitialAdProvider);
-        ad.show();
-
+        ref.read(interstitialAdProvider).show();
         ref.read(adCounterProvider.notifier).reset();
       }
     }
@@ -61,43 +59,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _modeCard(GameMode mode) {
+  Widget _modeCard(GameMode mode, Color accent, Color onAccent) {
     return FutureBuilder<int>(
       future: _remaining(mode),
       builder: (context, snap) {
         final remaining = snap.data;
 
-        return Card(
+        return Container(
           margin: const EdgeInsets.symmetric(vertical: 8),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Text(mode.label, style: const TextStyle(fontSize: 20)),
-                const SizedBox(height: 8),
-
-                // サブスク無し → デイリー残数の表示のみ
-                Text(
-                  '今日の残り: ${remaining ?? '-'} / ${DailyLimitService.maxPlaysPerDay}',
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade300),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 8,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                mode.label,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
-
-                const SizedBox(height: 12),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    ElevatedButton(
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '今日の残り: ${remaining ?? '-'} / ${DailyLimitService.maxPlaysPerDay}',
+                style: const TextStyle(color: Colors.black87),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                       onPressed: () => _openGame(mode, true),
                       child: const Text('デイリー'),
                     ),
-                    OutlinedButton(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                       onPressed: () => _openGame(mode, false),
                       child: const Text('∞ 無限'),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },
@@ -106,10 +138,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ref.watch(themeProvider);
+    final accent = theme.accent;
+    final onAccent = theme.onAccent;
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF6F7FB),
       appBar: AppBar(
         title: const Text('Japanese Wordle'),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        elevation: 0.5,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.shopping_bag_outlined),
             onPressed: () {
@@ -124,13 +173,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _modeCard(GameMode.fiveLetters),
-          _modeCard(GameMode.fourLetters),
-          _modeCard(GameMode.yojijukugo),
+          _modeCard(GameMode.fiveLetters, accent, onAccent),
+          _modeCard(GameMode.fourLetters, accent, onAccent),
+          _modeCard(GameMode.yojijukugo, accent, onAccent),
           const SizedBox(height: 16),
-          const Text(
-            'デイリーモードは1日5回まで。∞モードは何回でも遊べます（広告表示）。',
-            style: TextStyle(fontSize: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: const Text(
+              'デイリーモードは1日5回まで。∞モードは何回でも遊べます（広告表示）。',
+              style: TextStyle(fontSize: 12, color: Colors.black87),
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ),

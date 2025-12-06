@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 
 class KanjiInputField extends StatefulWidget {
@@ -5,6 +6,8 @@ class KanjiInputField extends StatefulWidget {
   final VoidCallback onInvalid; // invalid input callback
   final int requiredLength; // 4 or 5 etc.
   final bool kanjiOnly; // true only for 四字熟語
+  final Color accentColor;
+  final Color onAccentColor;
 
   const KanjiInputField({
     super.key,
@@ -12,6 +15,8 @@ class KanjiInputField extends StatefulWidget {
     required this.onInvalid,
     required this.requiredLength,
     required this.kanjiOnly,
+    this.accentColor = Colors.black,
+    this.onAccentColor = Colors.white,
   });
 
   @override
@@ -22,11 +27,9 @@ class _KanjiInputFieldState extends State<KanjiInputField>
     with TickerProviderStateMixin {
   final controller = TextEditingController();
 
-  // SHAKE ANIMATION
   late AnimationController shakeController;
   late Animation<double> shakeAnimation;
 
-  // BORDER FLASH ANIMATION
   late AnimationController flashController;
   late Animation<Color?> flashColor;
 
@@ -34,7 +37,6 @@ class _KanjiInputFieldState extends State<KanjiInputField>
   void initState() {
     super.initState();
 
-    // Shake
     shakeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -42,18 +44,17 @@ class _KanjiInputFieldState extends State<KanjiInputField>
 
     shakeAnimation =
         TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 0, end: -10), weight: 1),
-          TweenSequenceItem(tween: Tween(begin: -10, end: 10), weight: 2),
-          TweenSequenceItem(tween: Tween(begin: 10, end: -10), weight: 2),
-          TweenSequenceItem(tween: Tween(begin: -10, end: 0), weight: 1),
+          TweenSequenceItem(tween: Tween(begin: 0, end: -8), weight: 1),
+          TweenSequenceItem(tween: Tween(begin: -8, end: 8), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: 8, end: -8), weight: 2),
+          TweenSequenceItem(tween: Tween(begin: -8, end: 0), weight: 1),
         ]).animate(
           CurvedAnimation(parent: shakeController, curve: Curves.easeInOut),
         );
 
-    // Border flash
     flashController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 300),
     );
 
     flashColor = ColorTween(
@@ -76,13 +77,11 @@ class _KanjiInputFieldState extends State<KanjiInputField>
     final length = text.characters.length;
     if (length != widget.requiredLength) return false;
 
-    // 四字熟語モード → 漢字4文字
     if (widget.kanjiOnly) {
       final kanjiRegex = RegExp(r'^[\u4E00-\u9FFF]+$');
       return kanjiRegex.hasMatch(text);
     }
 
-    // 4文字/5文字 → ひらがな/カタカナ/ー を許可
     final kanaRegex = RegExp(r'^[\u3040-\u30FFー]+$');
     return kanaRegex.hasMatch(text);
   }
@@ -100,14 +99,12 @@ class _KanjiInputFieldState extends State<KanjiInputField>
     final text = controller.text.trim();
 
     if (!_isValidInput(text)) {
-      // ❌ invalid → shake + flash red
       shakeController.forward(from: 0);
       triggerFlash(Colors.redAccent);
       widget.onInvalid();
       return;
     }
 
-    // ✅ valid → flash green
     triggerFlash(Colors.green);
 
     widget.onSubmit(text);
@@ -116,6 +113,8 @@ class _KanjiInputFieldState extends State<KanjiInputField>
 
   @override
   Widget build(BuildContext context) {
+    final flash = flashColor.value ?? widget.accentColor.withOpacity(0.6);
+
     return AnimatedBuilder(
       animation: shakeController,
       builder: (context, child) {
@@ -128,77 +127,55 @@ class _KanjiInputFieldState extends State<KanjiInputField>
         animation: flashController,
         builder: (context, child) {
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  // 通常は紫、フラッシュ中は赤/緑
-                  color: flashColor.value ?? Colors.deepPurple,
-                  width: 3,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: widget.kanjiOnly
+                          ? '四字熟語を入力...'
+                          : '${widget.requiredLength}文字のことばを入力...',
+                      isCollapsed: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                      enabledBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: flash, width: 1.1),
+                      ),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: flash, width: 1.4),
+                      ),
+                    ),
+                    onSubmitted: (_) => submit(),
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  // TEXT FIELD
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      decoration: InputDecoration(
-                        hintText: widget.kanjiOnly
-                            ? "四字熟語を入力..."
-                            : "${widget.requiredLength}文字のことばを入力...",
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: submit,
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: widget.accentColor,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1F000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Colors.deepPurple,
-                            width: 0, // 外側の枠を使うので 0 でもOK
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Colors.deepPurple,
-                            width: 0,
-                          ),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Colors.deepPurple,
-                            width: 0,
-                          ),
-                        ),
-                      ),
-                      onSubmitted: (_) => submit(),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 20,
+                      color: widget.onAccentColor,
+                      weight: 800,
                     ),
                   ),
-
-                  const SizedBox(width: 8),
-
-                  // ARROW BUTTON
-                  GestureDetector(
-                    onTap: submit,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.deepPurple, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_forward,
-                        size: 30,
-                        color: Colors.deepPurple,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
