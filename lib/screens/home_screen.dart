@@ -1,11 +1,12 @@
 import 'package:apollo_v2/providers/ad_counter_provider.dart';
 import 'package:apollo_v2/providers/ads_provider.dart';
+import 'package:apollo_v2/providers/theme_provider.dart';
+import 'package:apollo_v2/widgets/textured_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/game_mode.dart';
 import '../providers/game_provider.dart';
-import '../providers/theme_provider.dart';
 import '../services/daily_limit_service.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
@@ -30,16 +31,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final remaining = await _remaining(mode);
       if (remaining <= 0) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('今日はもうプレイ回数がありません。')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('今日はもうプレイ回数がありません。')));
         return;
       }
     }
 
     if (!isDaily) {
       final current = ref.read(gameProvider);
-      final isSameOngoing = current != null &&
+      final isSameOngoing =
+          current != null &&
           !current.isDaily &&
           current.mode == mode &&
           !current.isFinished;
@@ -59,7 +61,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _modeCard(GameMode mode, Color accent, Color onAccent) {
+  Widget _modeCard(GameMode mode, ThemeState theme) {
+    final accent = theme.accent;
+    final onAccent = theme.onAccent;
+
     return FutureBuilder<int>(
       future: _remaining(mode),
       builder: (context, snap) {
@@ -99,34 +104,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: onAccent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    child: TexturedButton(
+                      label: 'デイリー',
                       onPressed: () => _openGame(mode, true),
-                      child: const Text('デイリー'),
+                      primary: true,
+                      accent: accent,
+                      onAccent: onAccent,
+                      textureKey: theme.textureKey,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 24,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: accent,
-                        side: BorderSide(color: accent),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    child: TexturedButton(
+                      label: '∞ 無限 ',
                       onPressed: () => _openGame(mode, false),
-                      child: const Text('∞ 無限'),
+                      primary: false,
+                      accent: accent,
+                      onAccent: onAccent,
+                      textureKey: theme.textureKey,
+                      outlined: true,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 24,
+                      ),
                     ),
                   ),
                 ],
@@ -141,8 +145,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(themeProvider);
-    final accent = theme.accent;
-    final onAccent = theme.onAccent;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
@@ -175,9 +177,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _modeCard(GameMode.fiveLetters, accent, onAccent),
-          _modeCard(GameMode.fourLetters, accent, onAccent),
-          _modeCard(GameMode.yojijukugo, accent, onAccent),
+          _modeCard(GameMode.fiveLetters, theme),
+          _modeCard(GameMode.fourLetters, theme),
+          _modeCard(GameMode.yojijukugo, theme),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),

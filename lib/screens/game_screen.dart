@@ -5,6 +5,7 @@ import 'package:apollo_v2/providers/infinite_game_counter_provider.dart';
 import 'package:apollo_v2/providers/theme_provider.dart';
 import 'package:apollo_v2/utils/show_toast.dart';
 import 'package:apollo_v2/widgets/kanji_input_field.dart';
+import 'package:apollo_v2/widgets/textured_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -49,7 +50,6 @@ class GameScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Combined header + board
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -75,7 +75,7 @@ class GameScreen extends ConsumerWidget {
                               isDaily
                                   ? '${mode.label} デイリー'
                                   : '∞モード $infiniteCountゲーム目',
-                            textAlign: TextAlign.center,
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
@@ -94,7 +94,12 @@ class GameScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: SizedBox(
                             height: 300,
-                            child: Center(child: GameBoard(state: gameState)),
+                            child: Center(
+                              child: GameBoard(
+                                state: gameState,
+                                textureKey: theme.textureKey,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -104,8 +109,6 @@ class GameScreen extends ConsumerWidget {
               ),
             ),
           ),
-
-          // Finished UI
           if (gameState.isFinished)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -114,47 +117,37 @@ class GameScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     Text(
-                      gameState.isWin
-                          ? '正解！'
-                          : '残念！答え：${gameState.answer}',
-                      style: const TextStyle(fontSize: 16, color: Colors.black87),
+                      gameState.isWin ? '正解！' : '残念！答え：${gameState.answer}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.black87,
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: onAccent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      icon: const Icon(Icons.share),
-                      label: const Text('結果をシェア'),
+                    TexturedButton(
+                      label: '結果をシェア',
+                      icon: Icons.share,
                       onPressed: () {
                         final text = generateShareText(gameState);
                         Share.share(text);
                       },
+                      primary: true,
+                      accent: accent,
+                      onAccent: onAccent,
+                      textureKey: theme.textureKey,
                     ),
                     const SizedBox(height: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: accent,
-                        side: BorderSide(color: accent),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    TexturedButton(
+                      label: 'もう一度',
                       onPressed: () {
                         final counter = ref.read(adCounterProvider.notifier);
                         final count = ref.read(adCounterProvider);
-                        final infiniteCounter =
-                            ref.read(infiniteGameCounterProvider.notifier);
+                        final infiniteCounter = ref.read(
+                          infiniteGameCounterProvider.notifier,
+                        );
 
                         bool shouldShowAd = false;
-                        final isLose =
-                            gameState.isFinished && !gameState.isWin;
+                        final isLose = gameState.isFinished && !gameState.isWin;
                         if (isLose && !isDaily) {
                           shouldShowAd = true;
                           infiniteCounter.reset(mode);
@@ -173,14 +166,16 @@ class GameScreen extends ConsumerWidget {
                         counter.increment();
                         notifier.startNewGame(mode, isDaily: isDaily);
                       },
-                      child: const Text('もう一度'),
+                      primary: false,
+                      accent: accent,
+                      onAccent: onAccent,
+                      textureKey: theme.textureKey,
+                      outlined: true,
                     ),
                   ],
                 ),
               ),
             ),
-
-          // Keyboard
           if (!gameState.isFinished)
             Padding(
               padding: EdgeInsets.fromLTRB(
@@ -191,7 +186,14 @@ class GameScreen extends ConsumerWidget {
               ),
               child: _SimpleCard(
                 padding: EdgeInsets.zero,
-                child: buildKeyboard(context, gameState, ref, accent, onAccent),
+                child: buildKeyboard(
+                  context,
+                  gameState,
+                  ref,
+                  accent,
+                  onAccent,
+                  theme.textureKey,
+                ),
               ),
             ),
         ],
@@ -205,17 +207,18 @@ class GameScreen extends ConsumerWidget {
     WidgetRef ref,
     Color accent,
     Color onAccent,
+    String textureKey,
   ) {
     final notifier = ref.read(gameProvider.notifier);
-    final mode = gameState.mode;
-    final requiredLength = mode.wordLength;
-    final isKanji = mode.isKanjiMode;
+    final requiredLength = gameState.mode.wordLength;
+    final isKanji = gameState.mode.isKanjiMode;
 
     return KanjiInputField(
       requiredLength: requiredLength,
       kanjiOnly: isKanji,
       accentColor: accent,
       onAccentColor: onAccent,
+      textureKey: textureKey,
       onSubmit: (value) {
         for (final c in value.characters) {
           notifier.addChar(c);

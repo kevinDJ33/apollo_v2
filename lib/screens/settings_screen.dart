@@ -1,4 +1,5 @@
 import 'package:apollo_v2/providers/theme_provider.dart';
+import 'package:apollo_v2/widgets/textured_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +16,13 @@ class SettingsScreen extends ConsumerWidget {
       _ColorChoice('light', 'ライト', const Color(0xFF607D8B)),
       _ColorChoice('violet', 'バイオレット', Colors.deepPurple),
       _ColorChoice('emerald', 'エメラルド', const Color(0xFF2E7D32)),
+    ];
+
+    final textures = const [
+      _TextureChoice('glass', 'グラス', '柔らかいガラス調'),
+      _TextureChoice('hatch', 'ハッチ', '斜線パターン'),
+      _TextureChoice('dots', 'ドット', '細かなドット'),
+      _TextureChoice('flat', 'フラット', 'シンプル'),
     ];
 
     return Scaffold(
@@ -34,27 +42,51 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Wrap(
-            spacing: 12,
-            runSpacing: 12,
+            spacing: 10,
+            runSpacing: 10,
             children: choices.map((c) {
               final selected = theme.key == c.key;
-              final onColor =
-                  c.color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
-              return ChoiceChip(
-                label: Text(c.label),
-                selected: selected,
-                onSelected: (_) => notifier.setTheme(c.key),
-                selectedColor: c.color,
-                labelStyle: TextStyle(
-                  color: selected ? onColor : Colors.black87,
+              final onColor = c.color.computeLuminance() > 0.5
+                  ? Colors.black
+                  : Colors.white;
+              return TexturedButton(
+                label: c.label,
+                primary: selected,
+                accent: c.color,
+                onAccent: onColor,
+                textureKey: theme.textureKey,
+                outlined: !selected,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 12,
                 ),
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(
-                    color: selected ? c.color : Colors.grey.shade300,
-                  ),
-                  borderRadius: BorderRadius.circular(10),
+                onPressed: () => notifier.setTheme(c.key),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'タイル質感',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: textures.map((t) {
+              final selected = theme.textureKey == t.key;
+              return TexturedButton(
+                label: '${t.label} (${t.note})',
+                primary: selected,
+                accent: Colors.black87,
+                onAccent: Colors.white,
+                textureKey: t.key,
+                outlined: !selected,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 12,
                 ),
+                onPressed: () => notifier.setTexture(t.key),
               );
             }).toList(),
           ),
@@ -75,4 +107,11 @@ class _ColorChoice {
   final Color color;
 
   _ColorChoice(this.key, this.label, this.color);
+}
+
+class _TextureChoice {
+  final String key;
+  final String label;
+  final String note;
+  const _TextureChoice(this.key, this.label, this.note);
 }

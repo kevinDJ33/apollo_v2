@@ -8,6 +8,7 @@ class KanjiInputField extends StatefulWidget {
   final bool kanjiOnly; // true only for 四字熟語
   final Color accentColor;
   final Color onAccentColor;
+  final String textureKey;
 
   const KanjiInputField({
     super.key,
@@ -17,6 +18,7 @@ class KanjiInputField extends StatefulWidget {
     required this.kanjiOnly,
     this.accentColor = Colors.black,
     this.onAccentColor = Colors.white,
+    this.textureKey = 'flat',
   });
 
   @override
@@ -156,17 +158,7 @@ class _KanjiInputFieldState extends State<KanjiInputField>
                   child: Container(
                     width: 34,
                     height: 34,
-                    decoration: BoxDecoration(
-                      color: widget.accentColor,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1F000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
-                    ),
+                    decoration: _arrowDecoration(),
                     child: Icon(
                       Icons.arrow_forward,
                       size: 20,
@@ -181,5 +173,95 @@ class _KanjiInputFieldState extends State<KanjiInputField>
         },
       ),
     );
+  }
+
+  BoxDecoration _arrowDecoration() {
+    final bg = widget.accentColor;
+    final radius = BorderRadius.circular(12);
+    switch (widget.textureKey) {
+      case 'hatch':
+        return BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              _tint(bg, 0.1),
+              _shade(bg, 0.1),
+            ],
+          ),
+          borderRadius: radius,
+          border: Border.all(color: Colors.white.withOpacity(0.25), width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        );
+      case 'dots':
+        return BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              _tint(bg, 0.12),
+              _shade(bg, 0.08),
+            ],
+          ),
+          borderRadius: radius,
+          border: Border.all(color: Colors.white.withOpacity(0.25), width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        );
+      case 'glass':
+        return BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              _tint(bg, 0.2).withOpacity(0.8),
+              _shade(bg, 0.06).withOpacity(0.7),
+            ],
+          ),
+          borderRadius: radius,
+          border: Border.all(color: Colors.white.withOpacity(0.4), width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x26000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        );
+      case 'flat':
+      default:
+        return BoxDecoration(
+          color: bg,
+          borderRadius: radius,
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        );
+    }
+  }
+
+  Color _tint(Color c, double amount) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withLightness((hsl.lightness + amount).clamp(0.0, 1.0)).toColor();
+  }
+
+  Color _shade(Color c, double amount) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withLightness((hsl.lightness - amount).clamp(0.0, 1.0)).toColor();
   }
 }
