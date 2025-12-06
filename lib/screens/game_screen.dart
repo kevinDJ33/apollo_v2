@@ -127,6 +127,7 @@ class GameScreen extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       icon: const Icon(Icons.share),
                       label: const Text('結果をシェア'),
@@ -143,6 +144,7 @@ class GameScreen extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       onPressed: () {
                         final counter = ref.read(adCounterProvider.notifier);
