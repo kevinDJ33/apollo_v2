@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'package:apollo_v2/providers/ad_counter_provider.dart';
+import 'package:apollo_v2/providers/infinite_game_counter_provider.dart';
 import 'package:apollo_v2/services/daily_limit_service.dart';
 import 'package:characters/characters.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -9,22 +12,26 @@ import '../models/game_mode.dart';
 import '../models/tile_status.dart';
 import '../services/word_service.dart';
 
+/// ------------------------------
+///  GAME PROVIDER
+/// ------------------------------
 final gameProvider = StateNotifierProvider<GameNotifier, GameState?>((ref) {
-  return GameNotifier();
+  return GameNotifier(ref);
 });
 
 class GameNotifier extends StateNotifier<GameState?> {
-  GameNotifier() : super(null);
-
+  final Ref ref;
   final box = Hive.box('game');
 
-  // Unique key per mode (4letter, 5letter...) + daily/infinite
+  GameNotifier(this.ref) : super(null);
+
+  // Save key (different for each mode & daily/infinite)
   String _key(GameMode mode, bool isDaily) =>
       "game_${mode.index}_${isDaily ? 'daily' : 'inf'}";
 
-  // ----------------------------
-  // LOADING / SAVING
-  // ----------------------------
+  // ------------------------------
+  //  SAVE / LOAD
+  // ------------------------------
   void _save() {
     final s = state;
     if (s == null) return;
@@ -41,15 +48,12 @@ class GameNotifier extends StateNotifier<GameState?> {
 
     try {
       final loaded = GameState.fromJson(jsonDecode(raw));
-
-      // If loaded game matches mode & daily type
       if (loaded.mode == mode && loaded.isDaily == isDaily) {
         state = loaded;
         return;
       }
     } catch (_) {}
 
-    // Otherwise start new
     startNewGame(mode, isDaily: isDaily);
   }
 
@@ -59,7 +63,9 @@ class GameNotifier extends StateNotifier<GameState?> {
     if (newState != null) _save();
   }
 
-  // New game
+  // ------------------------------
+  //  NEW GAME
+  // ------------------------------
   void startNewGame(GameMode mode, {required bool isDaily}) {
     final service = WordService();
 
@@ -70,19 +76,23 @@ class GameNotifier extends StateNotifier<GameState?> {
     state = GameState.initial(mode, answer, isDaily: isDaily);
   }
 
-  // ---------- input -----------
+  // ------------------------------
+  //  INPUT
+  // ------------------------------
   void addChar(String char) {
     final s = state;
     if (s == null || s.isFinished) return;
     if (s.currentCol >= s.maxCols) return;
 
     final letters = _cloneLetters(s);
-    letters[s.currentRow][s.currentCol] = char;
+    letters[s.currentRow][s.currentCol] = _toHiragana(char);
 
     state = s.copyWith(boardLetters: letters, currentCol: s.currentCol + 1);
   }
 
-  // ---------- submit -----------
+  // ------------------------------
+  //  SUBMIT ROW
+  // ------------------------------
   void submitRow() {
     final s = state;
     if (s == null || s.isFinished) return;
@@ -90,12 +100,14 @@ class GameNotifier extends StateNotifier<GameState?> {
 
     final guess = s.boardLetters[s.currentRow].join('');
     final answer = s.answer;
+    final normalizedGuess = _normalizeKana(guess);
+    final normalizedAnswer = _normalizeKana(answer);
 
-    final statuses = _checkGuess(guess, answer);
+    final statuses = _checkGuess(normalizedGuess, normalizedAnswer);
     final updatedStatuses = _cloneStatuses(s);
     updatedStatuses[s.currentRow] = statuses;
 
-    final isWin = guess == answer;
+    final isWin = normalizedGuess == normalizedAnswer;
     final isLast = (s.currentRow == s.maxRows - 1);
 
     // --- START FLIP ---
@@ -104,16 +116,16 @@ class GameNotifier extends StateNotifier<GameState?> {
       flipRow: s.currentRow,
       bounceRow: null,
     );
-
-    // --- CRITICAL FIX ----
-    // force tiles to actually begin flipping
-    state = state!.copyWith(flipRow: s.currentRow);
+    state = state!.copyWith(flipRow: s.currentRow); // force flip
 
     // --- END FLIP after animation ---
     Future.delayed(Duration(milliseconds: (s.maxCols * 200) + 200), () {
       final now = state;
       if (now == null) return;
 
+      // ------------------------------
+      //  WIN
+      // ------------------------------
       if (isWin) {
         state = now.copyWith(
           isFinished: true,
@@ -122,32 +134,56 @@ class GameNotifier extends StateNotifier<GameState?> {
           flipRow: null,
         );
 
-        // ★ デイリーカウント消費（最後までやった時だけ）
-        final daily = DailyLimitService();
-        daily.consumePlayIfAvailable(s.mode);
+        if (!s.isDaily) {
+          ref.read(infiniteGameCounterProvider.notifier).increment(s.mode);
+        }
+
+        // デイリー → カウント消費
+        if (s.isDaily) {
+          final daily = DailyLimitService();
+          daily.consumePlayIfAvailable(s.mode);
+        }
+
+        // ∞モード → ゲーム回数カウント
+        if (!s.isDaily) {
+          ref.read(adCounterProvider.notifier).increment();
+        }
 
         return;
       }
 
+      // ------------------------------
+      //  LOSE
+      // ------------------------------
       if (isLast) {
         state = now.copyWith(isFinished: true, isWin: false, flipRow: null);
 
-        // ★ デイリーカウント消費（最後までやった時だけ）
-        final daily = DailyLimitService();
-        daily.consumePlayIfAvailable(s.mode);
+        if (s.isDaily) {
+          final daily = DailyLimitService();
+          daily.consumePlayIfAvailable(s.mode);
+        }
+
+        if (!s.isDaily) {
+          ref.read(adCounterProvider.notifier).increment();
+        }
 
         return;
       }
 
+      // ------------------------------
+      //  NEXT ROW
+      // ------------------------------
       state = now.copyWith(
         currentRow: s.currentRow + 1,
         currentCol: 0,
-        flipRow: null, // <-- REQUIRED
+        flipRow: null,
       );
     });
   }
 
-  // ---------- HELPERS ----------
+  // ------------------------------
+  //  HELPERS
+  // ------------------------------
   List<List<String>> _cloneLetters(GameState s) =>
       List.generate(s.maxRows, (r) => List<String>.from(s.boardLetters[r]));
 
@@ -185,5 +221,29 @@ class GameNotifier extends StateNotifier<GameState?> {
     }
 
     return result;
+  }
+
+  String _normalizeKana(String input) {
+    return String.fromCharCodes(
+      input.runes.map((code) {
+        // Katakana to Hiragana conversion
+        if (code >= 0x30A1 && code <= 0x30F6) {
+          return code - 0x60;
+        }
+        return code;
+      }),
+    );
+  }
+
+  String _toHiragana(String input) {
+    final buffer = StringBuffer();
+    for (final code in input.runes) {
+      if (code >= 0x30A1 && code <= 0x30F6) {
+        buffer.writeCharCode(code - 0x60);
+      } else {
+        buffer.writeCharCode(code);
+      }
+    }
+    return buffer.toString();
   }
 }

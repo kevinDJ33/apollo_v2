@@ -82,9 +82,9 @@ class _KanjiInputFieldState extends State<KanjiInputField>
       return kanjiRegex.hasMatch(text);
     }
 
-    // 4文字/5文字 → ひらがなのみ
-    final hiraganaRegex = RegExp(r'^[\u3040-\u309F]+$');
-    return hiraganaRegex.hasMatch(text);
+    // 4文字/5文字 → ひらがな/カタカナ/ー を許可
+    final kanaRegex = RegExp(r'^[\u3040-\u30FFー]+$');
+    return kanaRegex.hasMatch(text);
   }
 
   void triggerFlash(Color color) {

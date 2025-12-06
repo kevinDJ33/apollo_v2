@@ -2,6 +2,7 @@ import 'package:apollo_v2/providers/ad_counter_provider.dart';
 import 'package:apollo_v2/providers/ads_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/game_provider.dart';
 import '../models/game_mode.dart';
 import '../services/daily_limit_service.dart';
 import 'game_screen.dart';
@@ -37,9 +38,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // ★ 無限モード → ゲーム開始前に広告を1回表示
     if (!isDaily) {
-      final ad = ref.read(interstitialAdProvider);
-      ad.show();
-      ref.read(adCounterProvider.notifier).reset();
+      final current = ref.read(gameProvider);
+      final isSameOngoing = current != null &&
+          !current.isDaily &&
+          current.mode == mode &&
+          !current.isFinished;
+
+      if (!isSameOngoing) {
+        final ad = ref.read(interstitialAdProvider);
+        ad.show();
+
+        ref.read(adCounterProvider.notifier).reset();
+      }
     }
 
     if (!mounted) return;

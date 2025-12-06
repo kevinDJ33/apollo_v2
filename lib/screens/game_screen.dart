@@ -1,6 +1,7 @@
 import 'package:apollo_v2/models/game_state.dart';
 import 'package:apollo_v2/providers/ad_counter_provider.dart';
 import 'package:apollo_v2/providers/ads_provider.dart';
+import 'package:apollo_v2/providers/infinite_game_counter_provider.dart';
 import 'package:apollo_v2/utils/show_toast.dart';
 import 'package:apollo_v2/widgets/kanji_input_field.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,11 @@ class GameScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gameState = ref.watch(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
+    final infiniteCount = isDaily
+        ? 0
+        : ref.watch(
+            infiniteGameCounterProvider.select((state) => state[mode] ?? 0),
+          );
 
     // Load saved game (or start new)
     if (gameState == null ||
@@ -38,7 +44,18 @@ class GameScreen extends ConsumerWidget {
       appBar: AppBar(title: Text('${mode.label} ${isDaily ? "デイリー" : "∞"}')),
 
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!isDaily)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, left: 16, right: 16),
+              child: Text(
+                '∞モード ${infiniteCount}ゲーム目',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+
           // ─────────── GAME BOARD ───────────
           Expanded(
             child: Center(
@@ -74,16 +91,25 @@ class GameScreen extends ConsumerWidget {
                       // ★ ゲーム回数カウント取得
                       final counter = ref.read(adCounterProvider.notifier);
                       final count = ref.read(adCounterProvider);
+                      final infiniteCounter =
+                          ref.read(infiniteGameCounterProvider.notifier);
 
                       bool shouldShowAd = false;
 
-                      // ① 最初のゲーム終了 → 必ず広告
-                      if (count == 0) {
+                      // 負けた場合は必ず広告を表示し、∞カウントをリセット
+                      final isLose = gameState.isFinished && !gameState.isWin;
+                      if (isLose && !isDaily) {
                         shouldShowAd = true;
-                      }
-                      // ② その後 4 ゲームごと → 1, 5, 9, 13...
-                      else if ((count + 1) % 4 == 1) {
-                        shouldShowAd = true;
+                        infiniteCounter.reset(mode);
+                      } else {
+                        // ① 最初のゲーム終了 → 必ず広告
+                        if (count == 0) {
+                          shouldShowAd = true;
+                        }
+                        // ② その後 4 ゲームごと → 1, 5, 9, 13...
+                        else if ((count + 1) % 4 == 1) {
+                          shouldShowAd = true;
+                        }
                       }
 
                       // 広告を表示
