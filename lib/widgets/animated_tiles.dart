@@ -1,4 +1,6 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+
 import '../models/tile_status.dart';
 
 class AnimatedTile extends StatefulWidget {
@@ -29,6 +31,9 @@ class _AnimatedTileState extends State<AnimatedTile>
   late AnimationController _bounceController;
   late Animation<double> _bounceAnim;
 
+  static final AudioPlayer _flipPlayer = AudioPlayer()
+    ..setReleaseMode(ReleaseMode.stop);
+
   @override
   void initState() {
     super.initState();
@@ -55,11 +60,11 @@ class _AnimatedTileState extends State<AnimatedTile>
   @override
   void didUpdateWidget(covariant AnimatedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-
     // doFlip が false → true になったときだけフリップ開始（ENTER 時）
     if (!oldWidget.doFlip && widget.doFlip) {
       Future.delayed(widget.delay, () {
         if (mounted) {
+          _playFlipSound();
           _flipController.forward(from: 0);
         }
       });
@@ -80,6 +85,13 @@ class _AnimatedTileState extends State<AnimatedTile>
     _flipController.dispose();
     _bounceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _playFlipSound() async {
+    try {
+      await _flipPlayer.stop();
+      await _flipPlayer.play(AssetSource('sfx/flip-tile-01.mp3'), volume: 1);
+    } catch (_) {}
   }
 
   Color _statusColor(TileStatus s) {

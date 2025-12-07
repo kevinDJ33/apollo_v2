@@ -94,12 +94,7 @@ class GameScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: SizedBox(
                             height: 300,
-                            child: Center(
-                              child: GameBoard(
-                                state: gameState,
-                                textureKey: theme.textureKey,
-                              ),
-                            ),
+                            child: Center(child: GameBoard(state: gameState)),
                           ),
                         ),
                       ),

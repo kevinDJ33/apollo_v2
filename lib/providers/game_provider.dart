@@ -6,6 +6,7 @@ import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 import '../models/game_state.dart';
 import '../models/game_mode.dart';
@@ -22,6 +23,7 @@ final gameProvider = StateNotifierProvider<GameNotifier, GameState?>((ref) {
 class GameNotifier extends StateNotifier<GameState?> {
   final Ref ref;
   final box = Hive.box('game');
+  final AudioPlayer _sfxPlayer = AudioPlayer()..setReleaseMode(ReleaseMode.stop);
 
   GameNotifier(this.ref) : super(null);
 
@@ -134,6 +136,8 @@ class GameNotifier extends StateNotifier<GameState?> {
           flipRow: null,
         );
 
+        _playEndSound('sfx/win-game.mp3');
+
         if (!s.isDaily) {
           ref.read(infiniteGameCounterProvider.notifier).increment(s.mode);
         }
@@ -157,6 +161,8 @@ class GameNotifier extends StateNotifier<GameState?> {
       // ------------------------------
       if (isLast) {
         state = now.copyWith(isFinished: true, isWin: false, flipRow: null);
+
+        _playEndSound('sfx/lose-game.mp3');
 
         if (s.isDaily) {
           final daily = DailyLimitService();
@@ -188,9 +194,18 @@ class GameNotifier extends StateNotifier<GameState?> {
       List.generate(s.maxRows, (r) => List<String>.from(s.boardLetters[r]));
 
   List<List<TileStatus>> _cloneStatuses(GameState s) => List.generate(
-    s.maxRows,
-    (r) => List<TileStatus>.from(s.boardStatuses[r]),
-  );
+        s.maxRows,
+        (r) => List<TileStatus>.from(s.boardStatuses[r]),
+      );
+
+  Future<void> _playEndSound(String assetPath) async {
+    try {
+      await _sfxPlayer.stop();
+      await _sfxPlayer.play(AssetSource(assetPath), volume: 1);
+    } catch (_) {
+      // Ignore sound failures to avoid breaking gameplay
+    }
+  }
 
   List<TileStatus> _checkGuess(String guess, String answer) {
     final guessChars = guess.characters.toList();

@@ -1,13 +1,14 @@
-import 'package:apollo_v2/providers/ad_counter_provider.dart';
-import 'package:apollo_v2/providers/ads_provider.dart';
-import 'package:apollo_v2/providers/theme_provider.dart';
-import 'package:apollo_v2/widgets/textured_button.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/game_mode.dart';
+import '../providers/ad_counter_provider.dart';
+import '../providers/ads_provider.dart';
 import '../providers/game_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/daily_limit_service.dart';
+import '../widgets/textured_button.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
@@ -21,12 +22,34 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _dailyLimitService = DailyLimitService();
+  final AudioPlayer _selectPlayer =
+      AudioPlayer(playerId: 'select_player')..setReleaseMode(ReleaseMode.stop);
+
+  @override
+  void dispose() {
+    _selectPlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _playSelectSound() async {
+    try {
+      await _selectPlayer.stop();
+      await _selectPlayer.play(
+        AssetSource('sfx/select-game.mp3'),
+        volume: 1.0,
+      );
+    } catch (_) {
+      // ignore audio failures to keep UX smooth
+    }
+  }
 
   Future<int> _remaining(GameMode mode) {
     return _dailyLimitService.getRemainingPlays(mode, unlimited: false);
   }
 
   Future<void> _openGame(GameMode mode, bool isDaily) async {
+    await _playSelectSound();
+
     if (isDaily) {
       final remaining = await _remaining(mode);
       if (remaining <= 0) {
